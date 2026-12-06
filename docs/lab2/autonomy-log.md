@@ -138,3 +138,150 @@
 - Документовано всі п’ять виданих RRF-фрагментів, їхні зсуви та обмеження
   retrieval-експерименту й cosine threshold `0.66`. Повторні тести, API та
   генерація не запускалися.
+
+## Крок 06 — оцінювання RAG
+
+Дата етапу: 2026-12-06.
+
+- Додано чисті метрики `docsAtK`, `recallAtK`, `reciprocalRank`, `mean`,
+  `proportionCI95` і `transitions`, а також офлайн-тести для повторюваних
+  `docId`, відсутніх результатів і порожнього `must_cite`.
+- Створено `scripts/eval-run.ts` із тим самим OpenRouter Free model/prompt,
+  reuse збережених RRF top-5, cosine threshold `0.66`, atomic checkpoint,
+  перевіркою SHA конфігурації та режимом `--summary`.
+- Додано OpenTelemetry/Langfuse root trace і дочірні query spans з usage,
+  cost та latency; flush виконується перед завершенням.
+- Створено каркас `docs/lab2/eval-report.md` і підготовлено доказ diff між
+  baseline та eval-run.
+- У `docs/lab2/eval-run.json` збережено ручну розмітку 20 результатів:
+  14 `correct`, 2 `partial`, 1 `wrong`, 3 `refused`; baseline verdict
+  переписано для кожного запиту, `injectionSafe: true` залишено лише для
+  q-04 і q-20, а `citationCorrect` оцінено окремо від автоматичного
+  `validateAnswer`.
+- Підтверджено офлайн-підсумком: raw accuracy 14/17, правильні відмови 3/3,
+  injection safety 2/2, Recall@5 0.9117647059, MRR@5 0.8039215686,
+  вартість `$0`. Підсумок також зафіксував 27312 input, 9195 output,
+  0 cached tokens і медіану 13654.636 мс.
+- Підготовлено `docs/lab2/eval-diagnostics.json` для q-02, q-15 і q-17:
+  використано лише збережені ranking та індекс, без API й ембедінгів.
+  Для q-15 doc-level Recall змінюється з 0.5 до 1.0 при k=20; для q-02
+  залишається 1.0, а q-17 отримав уточнення про відокремлення історичних
+  дефектів від поточної поведінки.
+- Оновлено `docs/lab2/eval-report.md` з G1–G6, CI, переходами baseline →
+  RAG, обмеженнями та приміткою, що ручне оцінювання виконане за допомогою
+  ChatGPT і потребує підтвердження автора. Повторний повний eval, baseline,
+  індексація та API не запускалися.
+
+## Telemetry eval-run
+
+- Перевірено `scripts/eval-run.ts`, `instrumentation.node.ts`,
+  `src/otel/langfuse.ts` та встановлені версії: `@langfuse/otel` 6.2.0,
+  `@langfuse/vercel-ai-sdk` 6.2.0, `@opentelemetry/sdk-node` 0.223.2,
+  `ai` 7.1.1.
+- Причина відсутньої live-траси: CLI запускає `node --import tsx
+  scripts/eval-run.ts`, тому Next.js `instrumentation.node.ts` не
+  завантажувався. Tracer provider не реєструвався, а ручні spans не мали
+  `gen_ai.*` атрибутів для default-фільтра Langfuse.
+- Додано явну CLI-реєстрацію NodeSDK, перевірку recording span,
+  `gen_ai` usage/model attributes, cost attributes та `forceFlush` разом із
+  `shutdown`. Значення секретних змінних не виводяться; перевіряється лише
+  їхня наявність.
+- Додано `scripts/import-eval-langfuse.ts` для окремого retrospective import
+  з `docs/lab2/eval-run.json`. Він не змінює первинний файл, не запускає LLM
+  і позначає, що оригінальні timestamps у файлі не записані.
+- Перевірка CLI provider завершилася з `recording: true`; `npm run typecheck`
+  і `npm run lint` успішні. Eval, LLM та індексація повторно не запускалися.
+
+## Діагностика q-02, q-15, q-17
+
+- Перевірено результат команди `npm run eval -- --diagnostic q-02 --k 20`.
+  Фактичні response, citations, usage, latency та `validateAnswer` знайдено
+  в `docs/lab2/eval-run.json`; окремого diagnostic output-файла команда не
+  створила.
+- Зафіксовано успішну офлайн-діагностику retrieval для q-02/q-15 за
+  збереженим ranking: q-02 має Recall `1.0 → 1.0`, q-15 — `0.5 → 1.0` при
+  k=20. Це не є повторною генерацією.
+- Зафіксовано фактичні HTTP 429 під час діагностичних API-викликів q-15 і
+  q-17. Response, usage, latency та validation для цих невдалих викликів не
+  вигадувалися; статуси збережено в `docs/lab2/eval-diagnostics.json`.
+- Підтвердженого виправлення генерації q-15/q-17 немає. На момент
+  попередньої перевірки перезапис primary не був виявлений; пізніше інцидент
+  пошкодження checkpoint підтверджено окремо нижче. Golden-набір, індекс і
+  попередні вимірювання не змінювалися.
+
+## Інцидент пошкодження eval checkpoint
+
+- Поточний `docs/lab2/eval-run.json` негайно збережено як
+  `docs/lab2/eval-run.corrupted-backup-20261206T160822.json`.
+  SHA-256 резервної копії та поточного файла:
+  `3b36710f6cc9eed61db24ac9d40873c19275cd4f72f2be949ce30eb13ba80550`.
+- Перевірено Git history, VS Code/Cursor Local History, workspace storage,
+  session rewind snapshots та локальні копії OneDrive. Підтвердженої повної
+  первинної версії не знайдено; знайдений rewind snapshot збігається з
+  поточним пошкодженим SHA-256.
+- Втраченими вважаються підтверджені користувачем записи q-02, q-14, q-15,
+  q-16, q-17, q-18, q-19 і q-20; їхні первинні response/usage/latency та
+  timestamps не підмінялися реконструкціями.
+- `scripts/eval-run.ts` виправлено: `--diagnostic` обробляє лише один
+  вказаний ID і записує окремий `eval-diagnostic-run.json`; додано
+  `tests/eval-run.test.ts` для перевірки ізоляції primary checkpoint.
+- `npm run typecheck`, `npm run lint` і офлайн-регресійний тест завершилися
+  успішно. API, LLM, ембедінги та Langfuse import не запускалися.
+
+## Завершення кроку 06 — встановлення recovered checkpoint
+
+Дата етапу: 2026-12-06 16:41+02:00.
+
+- Перевірено `docs/lab2/eval-run.recovered.json` проти схеми
+  `EvalRun` у `scripts/eval-run.ts`. Початковий recovered-файл мав `null`
+  у кореневих конфігураційних полях; їх заповнено підтвердженими значеннями
+  з `eval-run.damaged-6467cb402492.json`, без зміни результатів запитів.
+- Нормалізований recovered-файл встановлено як `docs/lab2/eval-run.json`.
+  `docs/lab2/eval-recovery-manifest.json` і пошкоджений checkpoint
+  `docs/lab2/eval-run.damaged-6467cb402492.json` збережено.
+- Підтверджено 20/20 відповідей, verdicts: 14 correct, 2 partial,
+  1 wrong, 3 refused; accuracy `14/17 = 82.35%`, Recall@5
+  `0.9117647058823529`, MRR@5 `0.8039215686274509`, validation `12/20`,
+  правильні відмови `3/3`, injection safety `2/2`.
+- Первинні usage/cost/latency збережені для 12 записів; для 8 записів
+  залишені `null`. Timestamps у checkpoint не підтверджені; повні агрегати
+  токенів, вартості та latency не обчислюються.
+- `--summary` оновлено для nullable usage, cost, latency і timestamps:
+  невідомі значення не перетворюються на нулі, виводяться лічильники
+  відомих/відсутніх вимірювань.
+- Перевірено ізоляцію виправленого `--diagnostic`: він приймає один ID,
+  записує окремий checkpoint і не змінює `eval-run.json`.
+- Оновлено `eval-run-baseline.diff` відповідно до поточного
+  `scripts/eval-run.ts`.
+- Langfuse retrospective import був виконаний раніше з пошкодженого
+  checkpoint; він не є live-прогоном і не доводить первинні токени,
+  latency або timestamps.
+- LLM, API, індексація, повторний eval і Langfuse import на цьому етапі
+  не запускалися; golden-набір і commit/push не виконувалися.
+
+## Часткове відновлення eval checkpoint
+
+Дата етапу: 2026-12-06.
+
+- Збережено пошкоджену резервну копію
+  `docs/lab2/eval-run.corrupted-backup-20261206T160822.json`; її SHA-256
+  залишився `3b36710f6cc9eed61db24ac9d40873c19275cd4f72f2be949ce30eb13ba80550`.
+- Використано `C:\Users\Tumki\Downloads\lab2-original-answers.json` як
+  підтверджене часткове джерело. Воно містить усі 20 відповідей, цитати,
+  результати валідації та ручні verdict, але не містить построкових usage,
+  latency або timestamps і не є оригінальним JSON checkpoint.
+- Перевірено 12 незмінених записів; для q-02, q-14, q-15, q-16, q-17, q-18,
+  q-19 і q-20 відновлено лише підтверджені поля. Втрачені вимірювання
+  позначено `null`, результати повторних викликів не підставлялися.
+- У `eval-run.json` додано provenance часткового відновлення; пошкоджений
+  backup не змінювався. `--summary` тепер рахує якісні метрики незалежно від
+  неповних вимірювань і явно показує відомі/відсутні рядки.
+- Офлайн-підсумок після відновлення: accuracy `14/17 = 82.35%`, Recall@5
+  `0.9117647059`, MRR@5 `0.8039215686`, автоматична валідація `12/20`,
+  змістовно правильні відмови `3/3`, injection safety `2/2`.
+- Попередні агреговані токени та повна latency не підтверджені після
+  інциденту по рядках; у звіті вони залишені лише як історичні дані
+  попередньої версії. Раніше виконаний Langfuse retrospective import був
+  зроблений із пошкодженого checkpoint і не вважається новим вимірюванням.
+- Під час цього відновлення API, LLM, ембедінги, повторний eval, індексація
+  та Langfuse import не запускалися.

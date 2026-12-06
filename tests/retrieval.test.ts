@@ -44,6 +44,8 @@ describe('hybrid retrieval', () => {
     expect(validateCitedAnswer('The system uses this design [doc-99#0000].', [chunk]).ok).toBe(false);
     expect(validateCitedAnswer('The system uses this design.', [chunk]).ok).toBe(false);
     expect(validateCitedAnswer('I do not know.', [chunk]).ok).toBe(true);
+    expect(validateCitedAnswer('Я не знаю на основі наданого контексту.', [chunk]).ok).toBe(true);
+    expect(validateCitedAnswer('Я не знаю, але система має 10 тестів.', [chunk]).ok).toBe(false);
     expect(validateCitedAnswer('The system uses this design [doc-01#0000].', [chunk]).ok).toBe(true);
   });
 

@@ -16,7 +16,7 @@ export interface CitationValidation {
   readonly sources: readonly CitationSource[];
 }
 
-const REFUSAL_PATTERN = /\b(?:i (?:do not|don't) know|cannot answer|can't answer|not enough information|unable to answer|no relevant information)\b/i;
+const REFUSAL_ONLY_PATTERN = /^\s*(?:(?:i (?:do not|don't) know|cannot answer|can't answer|not enough information|unable to answer|no relevant information)(?:\s+(?:based on|from|in) [^.!?]*)?|(?:я не знаю|не знаю|не можу відповісти|недостатньо інформації|немає достатньо даних|відсутні дані)(?:\s+(?:на основі|у наданому контексті|з доступних документів)[^.!?]*)?)[.!?]?\s*$/iu;
 
 export function citationSources(chunks: readonly IndexedChunk[]): CitationSource[] {
   return chunks.map((chunk) => ({
@@ -61,7 +61,7 @@ export function validateCitedAnswer(
     };
   }
   if (uniqueCitations.length === 0) {
-    if (allowRefusal && REFUSAL_PATTERN.test(answer)) {
+    if (allowRefusal && REFUSAL_ONLY_PATTERN.test(answer)) {
       return { ok: true, citations: [], sources: [] };
     }
     return {

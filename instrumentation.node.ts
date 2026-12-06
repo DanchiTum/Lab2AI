@@ -1,12 +1,7 @@
-import { NodeSDK } from '@opentelemetry/sdk-node';
 import { registerTelemetry } from 'ai';
 import { LangfuseVercelAiSdkIntegration } from '@langfuse/vercel-ai-sdk';
 
-import { langfuseSpanProcessor } from './src/otel/langfuse';
+import { registerLangfuseNodeTelemetry } from './src/otel/langfuse';
 
-const sdk = new NodeSDK({
-  spanProcessors: [langfuseSpanProcessor],
-});
-
-sdk.start();
+registerLangfuseNodeTelemetry();
 registerTelemetry(new LangfuseVercelAiSdkIntegration());

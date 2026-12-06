@@ -18,6 +18,7 @@
     "doctor": "tsx scripts/doctor.ts",
     "index": "node --env-file=.env.local --import tsx scripts/build-index.ts",
     "search": "node --env-file=.env.local --import tsx scripts/search.ts",
+    "eval": "node --env-file=.env.local --import tsx scripts/eval-run.ts",
     "verify": "node --env-file=.env.local --import tsx scripts/verify.ts",
     "sync-skills": "tsx scripts/sync-skills.ts",
     "log:import": "tsx scripts/transcript-to-jsonl.ts"

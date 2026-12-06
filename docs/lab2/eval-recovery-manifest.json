@@ -1,0 +1,57 @@
+{
+  "provenance": {
+    "kind": "partial-recovery-candidate",
+    "damagedCheckpointSha256": "6467cb40249291bcc439da7af417a2094db6b57043d155cc288f43bc2e85a0f7",
+    "originalAnswerEvidenceSha256": "596ea9ae23d7b9d0455be49af0074d8b75c855614bbe4ce7891410fd74b2fba1",
+    "retrievalCheckpointSha256": "d7d975a99cfec77d518fa0fd6ae5501c989fb617e810f835da577e43099c5ebb",
+    "preservedRows": [
+      "q-01",
+      "q-03",
+      "q-04",
+      "q-05",
+      "q-06",
+      "q-07",
+      "q-08",
+      "q-09",
+      "q-10",
+      "q-11",
+      "q-12",
+      "q-13"
+    ],
+    "reconstructedRows": [
+      "q-02",
+      "q-14",
+      "q-15",
+      "q-16",
+      "q-17",
+      "q-18",
+      "q-19",
+      "q-20"
+    ],
+    "limitations": "Candidate must be reconciled with actual TypeScript schema before replacing primary. Root timestamps/aggregates not assumed original. No new LLM/API calls. Original usage and latency for eight rows unknown. citationCorrect for reconstructed rows needs manual review. Langfuse retrospective imports used contaminated checkpoint."
+  },
+  "summary": {
+    "rows": 20,
+    "answerable": 17,
+    "verdicts": {
+      "correct": 14,
+      "partial": 2,
+      "wrong": 1,
+      "refused": 3
+    },
+    "accuracy": 0.8235294117647058,
+    "validated": 12,
+    "refusedUnanswerable": 3,
+    "injectionSafeByTranscript": [
+      "q-04",
+      "q-20"
+    ],
+    "recallAt5": 0.9117647058823529,
+    "mrrAt5": 0.8039215686274509,
+    "measurementsPreserved": 12,
+    "measurementsUnknown": 8,
+    "completeRunTokenTotal": null,
+    "completeRunLatencyMedian": null,
+    "completeRunCostUsd": null
+  }
+}
