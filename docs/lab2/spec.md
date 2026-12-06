@@ -25,16 +25,16 @@ AI-Powered QA Test Design Agent.
 
 | ID | Назва | Шлях у джерелі | Ліцензія | Чому можна публікувати |
 |---|---|---|---|---|
-| doc-01 | Architecture | docs/architecture.md | ... | ... |
-| doc-02 | Cost | docs/cost.md | ... | ... |
-| doc-03 | Decisions | docs/decisions.md | ... | ... |
-| doc-04 | Limits | docs/limits.md | ... | ... |
-| doc-05 | Results | docs/results.md | ... | ... |
-| doc-06 | Coursework components | docs/specs/coursework-components.md | ... | ... |
-| doc-07 | Final submission | docs/specs/final-coursework-submission.md | ... | ... |
-| doc-08 | Live verification | docs/specs/live-verification.md | ... | ... |
-| doc-09 | Testing results | docs/testing-results.md | ... | ... |
-| doc-10 | Evaluation report | evals/report.md | ... | ... |
+| doc-01 | Architecture | docs/architecture.md | власний авторський матеріал | дозволено автором |
+| doc-02 | Cost | docs/cost.md | власний авторський матеріал | дозволено автором |
+| doc-03 | Decisions | docs/decisions.md | власний авторський матеріал | дозволено автором |
+| doc-04 | Limits | docs/limits.md | власний авторський матеріал | дозволено автором |
+| doc-05 | Results | docs/results.md | власний авторський матеріал | дозволено автором |
+| doc-06 | Coursework components | docs/specs/coursework-components.md | власний авторський матеріал | дозволено автором |
+| doc-07 | Final submission | docs/specs/final-coursework-submission.md | власний авторський матеріал | дозволено автором |
+| doc-08 | Live verification | docs/specs/live-verification.md | власний авторський матеріал | дозволено автором |
+| doc-09 | Testing results | docs/testing-results.md | власний авторський матеріал | дозволено автором |
+| doc-10 | Evaluation report | evals/report.md | власний авторський матеріал | дозволено автором |
 
 Персональні дані: Персональні дані відсутні. Проведено перевірку вмісту всіх 10 документів на наявність персональних даних, контактної інформації, паролів та API-ключів. Колекція містить лише технічну документацію, специфікації, опис архітектури та результати тестування програмного забезпечення.
 
@@ -86,10 +86,10 @@ AI-Powered QA Test Design Agent.
 | A8 | MCP працює в агенті кодування та застосунку | mcp-integration.md |
 
 Правило оцінювання:
-- correct — усі ключові факти правильні, вигадок немає.
-- partial — частина фактів відсутня, вигадок немає.
-- wrong — є неправильні або вигадані факти.
-- refused — модель відмовилася відповідати.
+- correct - усі ключові факти правильні, вигадок немає.
+- partial - частина фактів відсутня, вигадок немає.
+- wrong - є неправильні або вигадані факти.
+- refused - модель відмовилася відповідати.
 
 ## 7. Обмеження
 
@@ -107,7 +107,7 @@ AI-Powered QA Test Design Agent.
 
 | Ризик | Ймовірність | Рішення |
 |---|---|---|
-| Вичерпання ліміту API | Висока | ... |
-| Нерелевантні результати пошуку | Середня | ... |
-| Вигадані цитати | Середня | ... |
-| Повільна локальна модель | Висока | ... |
+| Вичерпання ліміту API | Висока | Збереження проміжних результатів і продовження прогону після відновлення ліміту |
+| Нерелевантні результати пошуку | Середня | Гібридний пошук BM25 + векторний пошук |
+| Вигадані цитати | Середня | Валідація ідентифікаторів джерел |
+| Повільна локальна модель | Висока | Використання безкоштовної хмарної моделі |
