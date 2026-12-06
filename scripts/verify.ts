@@ -20,6 +20,7 @@ const OUTPUT_PATH = 'docs/lab2/verify-run.json';
 export interface VerificationRunResult {
   readonly id: string;
   readonly verdict?: VerificationResult['verdict'];
+  readonly source?: 'model' | 'applicability-check';
   readonly reason?: string;
   readonly evidence?: string;
   readonly evidenceText?: string;
@@ -150,6 +151,7 @@ export async function runVerification(
       const result: VerificationRunResult = {
         id: judged.result.id,
         verdict: judged.result.verdict,
+        source: judged.source,
         reason: judged.result.reason,
         evidence: judged.result.evidence,
         evidenceText: judged.evidenceText,
@@ -163,6 +165,7 @@ export async function runVerification(
     } catch (error) {
       const result: VerificationRunResult = {
         id: criterion.id,
+        source: 'model',
         error: error instanceof Error ? error.message : String(error),
       };
       results.push(result);

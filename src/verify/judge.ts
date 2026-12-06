@@ -1,6 +1,6 @@
 import { appendFile } from 'node:fs/promises';
 import type { Message, Model } from '../agent/agent-loop';
-import type { Usage } from '../cost';
+import { ZERO_USAGE, type Usage } from '../cost';
 import {
   parseVerificationReport,
   type VerificationResult,
@@ -103,10 +103,16 @@ export interface JudgeOptions {
 
 export interface JudgeResult {
   readonly result: VerificationResult;
+  readonly source: 'model' | 'applicability-check';
   readonly evidenceText: string;
   readonly usage: Usage;
   readonly attempts: number;
   readonly latencyMs: number;
+}
+
+export interface ApplicabilityCheck {
+  readonly applicable: boolean;
+  readonly reason?: string;
 }
 
 export function assertSafeDiff(diff: string): void {
@@ -161,6 +167,19 @@ export function inspectMaterial(
       Array.isArray(record.tags) && record.tags.includes('injection')
     )).length,
     ...(completeness === undefined ? {} : { completeness }),
+  };
+}
+
+export function checkApplicability(
+  criterion: CriterionForJudge,
+  material: MaterialInspection,
+): ApplicabilityCheck {
+  if (material.kind !== 'golden-dataset' || criterion.id === 'A2') {
+    return { applicable: true };
+  }
+  return {
+    applicable: false,
+    reason: `Golden dataset material contains no execution evidence for ${criterion.id}; the criterion is not applicable to this material.`,
   };
 }
 
@@ -286,6 +305,22 @@ export async function judgeCriterion(
   const material = inspectMaterial(materialText, options.completeness);
   let lastError: unknown;
   const started = performance.now();
+  const applicability = checkApplicability(criterion, material);
+  if (!applicability.applicable) {
+    return {
+      result: {
+        id: criterion.id,
+        verdict: 'unknown',
+        reason: applicability.reason ?? 'The criterion is not applicable to the supplied material.',
+        evidence: '',
+      },
+      source: 'applicability-check',
+      evidenceText: '',
+      usage: ZERO_USAGE,
+      attempts: 0,
+      latencyMs: performance.now() - started,
+    };
+  }
 
   for (let attempt = 1; attempt <= 2; attempt += 1) {
     let responseText = '';
@@ -318,6 +353,7 @@ export async function judgeCriterion(
       }
       return {
         result,
+        source: 'model',
         evidenceText: selectedEvidence,
         usage: turn.usage,
         attempts: attempt,
