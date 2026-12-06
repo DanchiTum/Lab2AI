@@ -13,6 +13,8 @@ export interface AdapterOptions {
   readonly url: string;
   readonly model: string;
   readonly headers?: Readonly<Record<string, string>>;
+  readonly temperature?: number;
+  readonly maxTokens?: number;
   readonly fetch?: Fetch;
 }
 
@@ -179,6 +181,8 @@ export function chatCompletionsModel(options: AdapterOptions): Model {
     const body = {
       model: options.model,
       messages: [{ role: 'system', content: system }, ...messages.flatMap(toChatMessages)],
+      ...(options.temperature === undefined ? {} : { temperature: options.temperature }),
+      ...(options.maxTokens === undefined ? {} : { max_tokens: options.maxTokens }),
       ...(tools.length === 0 ? {} : {
         tools: tools.map((tool) => ({
           type: 'function',
