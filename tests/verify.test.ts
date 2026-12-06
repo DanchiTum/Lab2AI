@@ -81,14 +81,56 @@ describe('verification schema', () => {
 });
 
 describe('judgeCriterion', () => {
+  it('uses the requested criterion ID in the JSON example', async () => {
+    const messages: string[] = [];
+    const model: Model = async (_system, input) => {
+      messages.push(input[0]?.role === 'user' ? input[0].text : '');
+      return {
+        text: JSON.stringify({
+          results: [{
+            id: 'A2',
+            verdict: 'unknown',
+            reason: 'The evidence is insufficient.',
+            evidence: '',
+          }],
+        }),
+        calls: [],
+        usage: ZERO_USAGE,
+      };
+    };
+    await judgeCriterion(model, { id: 'A2', description: 'Dataset is complete' }, 'diff --git a/file.ts b/file.ts');
+    expect(messages[0]).toContain('"id":"A2"');
+    expect(messages[0]).not.toContain('"id":"A1"');
+  });
+
+  it('rejects a response with the wrong criterion ID', async () => {
+    await expect(judgeCriterion(
+      modelWith(JSON.stringify(valid), JSON.stringify(valid)),
+      { id: 'A2', description: 'Dataset is complete' },
+      'diff --git a/file.ts b/file.ts',
+    )).rejects.toThrow('Unknown verification criterion: A1');
+  });
+
   it('performs one retry after an invalid response', async () => {
+    const messages: string[] = [];
+    let responseIndex = 0;
+    const model: Model = async (_system, input) => {
+      messages.push(input[0]?.role === 'user' ? input[0].text : '');
+      const responses = ['not json', JSON.stringify(valid)];
+      return {
+        text: responses[responseIndex++] ?? JSON.stringify(valid),
+        calls: [],
+        usage: ZERO_USAGE,
+      };
+    };
     const judged = await judgeCriterion(
-      modelWith('not json', JSON.stringify(valid)),
+      model,
       criterion,
       'diff --git a/file.ts b/file.ts\n+++ b/file.ts\n+export const value = 1;',
     );
     expect(judged.attempts).toBe(2);
     expect(judged.result.verdict).toBe('pass');
+    expect(messages[1]).toContain('previous response was rejected');
   });
 
   it('rejects a dangerous diff before calling the model', async () => {
