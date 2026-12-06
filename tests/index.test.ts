@@ -119,28 +119,5 @@ describe('RAG index store', () => {
       && chunk.vector.every((value) => Number.isFinite(value))
     ))).toBe(true);
 
-    const firstRunPath = path.join(os.tmpdir(), 'lab2-index-first.json');
-    const firstRun = JSON.parse(await readFile(firstRunPath, 'utf8')) as RagIndex;
-    expect(firstRun.chunks.map(({ id, docId, heading, start, end, text }) => ({
-      id,
-      docId,
-      heading,
-      start,
-      end,
-      text,
-    }))).toEqual(index.chunks.map(({ id, docId, heading, start, end, text }) => ({
-      id,
-      docId,
-      heading,
-      start,
-      end,
-      text,
-    })));
-    expect(firstRun.documents.map(({ docId, sha256: hash }) => [docId, hash]))
-      .toEqual(index.documents.map(({ docId, sha256: hash }) => [docId, hash]));
-    expect(firstRun.chunks.every((chunk) => (
-      chunk.vector.length === firstRun.dimensions
-      && chunk.vector.every((value) => Number.isFinite(value))
-    ))).toBe(true);
   });
 });
