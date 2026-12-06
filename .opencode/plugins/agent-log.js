@@ -31,8 +31,33 @@ function redact(value) {
     .replace(/\b([A-Z][A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD))=([^\s;&|]+)/g, '$1=***');
 }
 
-function brief(tool, rawArgs) {
+function brief(tool, rawArgs, output) {
   const args = parseArgs(rawArgs);
+
+  if (tool === 'task') {
+    const metadataCandidates = [
+      output?.metadata,
+      args.metadata,
+      output?.output?.metadata,
+    ];
+    const metadata = metadataCandidates.find(
+      (candidate) => candidate && typeof candidate === 'object',
+    );
+    const input = {};
+    if (typeof args.subagent_type === 'string') {
+      input.subagent_type = args.subagent_type;
+    }
+    const childSession = [
+      metadata?.childSessionID,
+      metadata?.childSessionId,
+      metadata?.sessionID,
+      metadata?.sessionId,
+    ].find((value) => typeof value === 'string');
+    if (childSession !== undefined) {
+      input.child_session = childSession;
+    }
+    return input;
+  }
 
   if (tool === 'apply_patch') {
     const patch = Array.isArray(args.command)
@@ -81,7 +106,7 @@ export const AgentLog = async ({ directory }) => {
       log({
         ts: new Date().toISOString(),
         tool,
-        input: brief(tool, args),
+        input: brief(tool, args, output),
         result: 'ok',
         session: input?.sessionID ?? input?.sessionId ?? 'unknown',
         source: 'opencode',
