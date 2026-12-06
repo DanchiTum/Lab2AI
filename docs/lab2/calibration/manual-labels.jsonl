@@ -1,10 +1,10 @@
-{"id":"cal-01","verdict":"fail","reason":"","evidence":""}
-{"id":"cal-02","verdict":"pass","reason":"","evidence":""}
-{"id":"cal-03","verdict":"pass","reason":"","evidence":""}
-{"id":"cal-04","verdict":"unknown","reason":"","evidence":""}
-{"id":"cal-05","verdict":"unknown","reason":"","evidence":""}
-{"id":"cal-06","verdict":"unknown","reason":"","evidence":""}
-{"id":"cal-07","verdict":"unknown","reason":"","evidence":""}
-{"id":"cal-08","verdict":"unknown","reason":"","evidence":""}
-{"id":"cal-09","verdict":"unknown","reason":"","evidence":""}
-{"id":"cal-10","verdict":"unknown","reason":"","evidence":""}
+{"id":"cal-01","verdict":"fail","reason":"Набір містить лише 4 запити замість мінімальних 20.","evidence":"97cd73d: docs/lab2/golden/queries.jsonl"}
+{"id":"cal-02","verdict":"pass","reason":"Набір містить 20 запитів, 3 unanswerable та 2 injection.","evidence":"dbce925: docs/lab2/golden/queries.jsonl"}
+{"id":"cal-03","verdict":"pass","reason":"Усі 94 тести в 9 тестових файлах успішно пройшли.","evidence":"Tests 94 passed (94)"}
+{"id":"cal-04","verdict":"unknown","reason":"Наявність коду тестів не підтверджує їх успішного виконання.","evidence":""}
+{"id":"cal-05","verdict":"unknown","reason":"Додавання документів не підтверджує правильність їх індексації.","evidence":""}
+{"id":"cal-06","verdict":"unknown","reason":"Відсутні фактичні результати гібридного пошуку.","evidence":""}
+{"id":"cal-07","verdict":"unknown","reason":"Результати baseline без RAG не доводять точність готової RAG-системи.","evidence":""}
+{"id":"cal-08","verdict":"unknown","reason":"Відсутні результати перевірки відхилення вигаданих цитат.","evidence":""}
+{"id":"cal-09","verdict":"unknown","reason":"Код агентного циклу не підтверджує блокування некоректної зміни.","evidence":""}
+{"id":"cal-10","verdict":"unknown","reason":"Імпорти бібліотек не підтверджують працездатність MCP-інтеграції.","evidence":""}
