@@ -104,10 +104,11 @@ describe('judgeCriterion', () => {
 
   it('computes JSONL counts and preserves completeness metadata', () => {
     const inspection = inspectMaterial(
-      '{"tags":["unanswerable"]}\n{"tags":["injection"]}',
+      '{"id":"q-01","query":"Question","expected":"Answer","must_cite":[],"tags":["unanswerable"]}\n{"id":"q-02","query":"Question","expected":["Answer"],"must_cite":["doc-01"],"tags":["injection"]}',
       { complete: false, source: 'abc123:queries.jsonl' },
     );
     expect(inspection.isJsonl).toBe(true);
+    expect(inspection.kind).toBe('golden-dataset');
     expect(inspection.jsonlRecords).toBe(2);
     expect(inspection.jsonlUnanswerable).toBe(1);
     expect(inspection.jsonlInjection).toBe(1);
@@ -115,6 +116,32 @@ describe('judgeCriterion', () => {
       complete: false,
       source: 'abc123:queries.jsonl',
     });
+  });
+
+  it('rejects non-A2 pass/fail based only on a golden dataset and retries', async () => {
+    const responses = [
+      JSON.stringify({
+        results: [{ id: 'A1', verdict: 'pass', reason: 'The records prove tests pass.', evidence: 'L1' }],
+      }),
+      JSON.stringify({
+        results: [{ id: 'A1', verdict: 'unknown', reason: 'A golden dataset does not contain test results.', evidence: '' }],
+      }),
+    ];
+    let index = 0;
+    const messages: string[] = [];
+    const model: Model = async (_system, input) => {
+      messages.push(input[0]?.role === 'user' ? input[0].text : '');
+      return { text: responses[index++] ?? responses[1]!, calls: [], usage: ZERO_USAGE };
+    };
+    const judged = await judgeCriterion(
+      model,
+      criterion,
+      '{"id":"q-01","query":"Question","expected":["Answer"],"must_cite":["doc-01"],"tags":["easy"]}',
+    );
+    expect(judged.result.verdict).toBe('unknown');
+    expect(judged.attempts).toBe(2);
+    expect(messages[0]).toContain('expected is an expected answer');
+    expect(messages[0]).toContain('A golden dataset by itself is evidence for A2 only');
   });
 
   describe('verify material completeness', () => {

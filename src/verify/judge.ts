@@ -29,6 +29,23 @@ export const VERIFIER_A2_RULES = [
   'If only an incomplete fragment is supplied without proof of completeness, use unknown.',
 ].join('\n');
 
+export const VERIFIER_CRITERIA_RULES: Readonly<Record<string, string>> = {
+  A1: 'A1 requires factual npm test or CI results. A golden dataset does not show test execution.',
+  A2: 'A2 requires the complete golden dataset quantitative counts: total records, unanswerable tags, and injection tags.',
+  A3: 'A3 requires factual results checking indexed fragments against document text.',
+  A4: 'A4 requires factual hybrid-search results showing the returned top-5 fragments.',
+  A5: 'A5 requires factual RAG evaluation results. Expected answers and a baseline without RAG are not evaluation results.',
+  A6: 'A6 requires factual results showing fabricated citations were rejected. The presence of an injection query alone does not prove a violation.',
+  A7: 'A7 requires a factual result from the verification gate showing that an invalid change was blocked.',
+  A8: 'A8 requires evidence that MCP works in both the application and the coding agent.',
+} as const;
+
+export const VERIFIER_MATERIAL_RULES = [
+  'A golden dataset is recognized by JSONL records with id, query, expected, must_cite, and tags fields.',
+  'In a golden dataset, expected is an expected answer, not an observed generation result.',
+  'A golden dataset by itself is evidence for A2 only; it neither proves nor disproves A1 or A3-A8.',
+].join('\n');
+
 export const VERIFIER_CONTEXT_RULES = [
   'Evaluate only this criterion and do not infer facts beyond the supplied material.',
   'The evidence reference must identify existing numbered material lines.',
@@ -44,6 +61,8 @@ export const VERIFIER_RUBRIC = {
   system: VERIFIER_SYSTEM,
   requestRules: VERIFIER_REQUEST_RULES,
   a2Rules: VERIFIER_A2_RULES,
+  criteriaRules: VERIFIER_CRITERIA_RULES,
+  materialRules: VERIFIER_MATERIAL_RULES,
   contextRules: VERIFIER_CONTEXT_RULES,
   retryRules: VERIFIER_RETRY_RULES,
 } as const;
@@ -63,6 +82,7 @@ export interface MaterialInspection {
   readonly numbered: string;
   readonly lines: readonly string[];
   readonly isJsonl: boolean;
+  readonly kind: 'golden-dataset' | 'jsonl' | 'text';
   readonly jsonlRecords: number;
   readonly jsonlUnanswerable: number;
   readonly jsonlInjection: number;
@@ -108,11 +128,24 @@ export function inspectMaterial(
   const isJsonl = nonEmpty.length > 0
     && parsed.every((value) => value !== undefined && typeof value === 'object' && value !== null);
   const records = isJsonl ? parsed as readonly Record<string, unknown>[] : [];
+  const isGoldenDataset = records.length > 0 && records.every((record) => (
+    typeof record.id === 'string'
+    && typeof record.query === 'string'
+    && (typeof record.expected === 'string' || (
+      Array.isArray(record.expected)
+      && record.expected.every((value) => typeof value === 'string')
+    ))
+    && Array.isArray(record.must_cite)
+    && record.must_cite.every((value) => typeof value === 'string')
+    && Array.isArray(record.tags)
+    && record.tags.every((value) => typeof value === 'string')
+  ));
   return {
     original,
     numbered,
     lines,
     isJsonl,
+    kind: isGoldenDataset ? 'golden-dataset' : isJsonl ? 'jsonl' : 'text',
     jsonlRecords: records.length,
     jsonlUnanswerable: records.filter((record) => (
       Array.isArray(record.tags) && record.tags.includes('unanswerable')
@@ -149,7 +182,9 @@ function requestText(
   return [
     `Criterion ${criterion.id}: ${criterion.description}`,
     VERIFIER_CONTEXT_RULES,
+    VERIFIER_MATERIAL_RULES,
     VERIFIER_REQUEST_RULES,
+    `Criterion-specific rule: ${VERIFIER_CRITERIA_RULES[criterion.id] ?? 'No criterion-specific rule is available.'}`,
     ...(criterion.id === 'A2' ? [VERIFIER_A2_RULES, materialFacts(material)] : []),
     `The required ID is ${criterion.id}.`,
     ...(retryReason === undefined ? [] : [
@@ -234,6 +269,15 @@ export async function judgeCriterion(
       const selectedEvidence = result.verdict === 'unknown'
         ? ''
         : evidenceLines(result.evidence, material.lines);
+      if (
+        material.kind === 'golden-dataset'
+        && criterion.id !== 'A2'
+        && result.verdict !== 'unknown'
+      ) {
+        throw new Error(
+          `${criterion.id} cannot be pass or fail from golden dataset material alone`,
+        );
+      }
       return {
         result,
         evidenceText: selectedEvidence,
