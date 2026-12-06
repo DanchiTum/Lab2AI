@@ -3,7 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { chatCompletionsModel } from '../src/agent/adapters';
 import {
   judgeCriterion,
-  VERIFIER_SYSTEM,
+  VERIFIER_RUBRIC,
   type CriterionForJudge,
 } from '../src/verify/judge';
 
@@ -80,7 +80,7 @@ async function main(): Promise<void> {
   const manualLabelsSha256 = sha256(labelsText);
   const rubricSha256 = sha256(JSON.stringify(
     {
-      system: VERIFIER_SYSTEM,
+      rubric: VERIFIER_RUBRIC,
       criteria: cases.map(({ criterion, description }) => ({ criterion, description })),
     },
   ));

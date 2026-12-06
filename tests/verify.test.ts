@@ -99,8 +99,11 @@ describe('judgeCriterion', () => {
       };
     };
     await judgeCriterion(model, { id: 'A2', description: 'Dataset is complete' }, 'diff --git a/file.ts b/file.ts');
-    expect(messages[0]).toContain('"id":"A2"');
+    expect(messages[0]).toContain('The required ID is A2');
+    expect(messages[0]).toContain('count the JSONL records');
+    expect(messages[0]).toContain('unanswerable and injection');
     expect(messages[0]).not.toContain('"id":"A1"');
+    expect(messages[0]).not.toContain('"verdict":"unknown"');
   });
 
   it('rejects a response with the wrong criterion ID', async () => {
