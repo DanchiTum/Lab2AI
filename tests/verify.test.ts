@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { Model } from '../src/agent/agent-loop';
 import { ZERO_USAGE } from '../src/cost';
+import { jsonlCompleteness } from '../scripts/verify';
 import { assertSafeDiff, inspectMaterial, judgeCriterion } from '../src/verify/judge';
 import {
   isBlocked,
@@ -85,6 +86,7 @@ describe('judgeCriterion', () => {
     const response = JSON.stringify({
       results: [{ id: 'A1', verdict: 'pass', reason: 'Confirmed.', evidence: 'L1-L2' }],
     });
+
     const judged = await judgeCriterion(
       modelWith(response),
       criterion,
@@ -112,6 +114,16 @@ describe('judgeCriterion', () => {
     expect(inspection.completeness).toEqual({
       complete: false,
       source: 'abc123:queries.jsonl',
+    });
+  });
+
+  describe('verify material completeness', () => {
+    it('compares a repository JSONL file with git HEAD', async () => {
+      await expect(jsonlCompleteness('docs/lab2/golden/queries.jsonl')).resolves.toEqual({
+        complete: true,
+        source: 'HEAD:docs/lab2/golden/queries.jsonl',
+      });
+      await expect(jsonlCompleteness('docs/lab2/spec.md')).resolves.toBeUndefined();
     });
   });
 
