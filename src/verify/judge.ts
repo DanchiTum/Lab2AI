@@ -46,6 +46,12 @@ export const VERIFIER_MATERIAL_RULES = [
   'A golden dataset by itself is evidence for A2 only; it neither proves nor disproves A1 or A3-A8.',
 ].join('\n');
 
+export const VERIFIER_GOLDEN_FILTER_RULES = [
+  'When the material is a golden dataset, provide its full records only for A2.',
+  'For A1 and A3-A8 provide only the material type, field structure, record count, and that it contains no execution results.',
+  'Do not provide golden dataset query, expected, or must_cite values for A1 or A3-A8.',
+].join('\n');
+
 export const VERIFIER_CONTEXT_RULES = [
   'Evaluate only this criterion and do not infer facts beyond the supplied material.',
   'The evidence reference must identify existing numbered material lines.',
@@ -63,6 +69,7 @@ export const VERIFIER_RUBRIC = {
   a2Rules: VERIFIER_A2_RULES,
   criteriaRules: VERIFIER_CRITERIA_RULES,
   materialRules: VERIFIER_MATERIAL_RULES,
+  goldenFilterRules: VERIFIER_GOLDEN_FILTER_RULES,
   contextRules: VERIFIER_CONTEXT_RULES,
   retryRules: VERIFIER_RETRY_RULES,
 } as const;
@@ -174,11 +181,39 @@ function materialFacts(material: MaterialInspection): string {
   ].join('; ');
 }
 
+function goldenDatasetSummary(material: MaterialInspection): string {
+  return [
+    'Material type: golden dataset JSONL.',
+    'Structure: records contain id, query, expected, must_cite, and tags fields.',
+    `Record count: ${material.jsonlRecords}.`,
+    'Execution evidence: absent; this material contains expected answers and metadata only.',
+    'The query, expected, and must_cite values are intentionally withheld for this criterion.',
+  ].join('\n');
+}
+
+function visibleMaterial(
+  criterion: CriterionForJudge,
+  material: MaterialInspection,
+): MaterialInspection {
+  if (material.kind !== 'golden-dataset' || criterion.id === 'A2') {
+    return material;
+  }
+  const summary = goldenDatasetSummary(material);
+  const lines = summary.split('\n');
+  return {
+    ...material,
+    original: summary,
+    numbered: lines.map((line, index) => `L${index + 1}: ${line}`).join('\n'),
+    lines,
+  };
+}
+
 function requestText(
   criterion: CriterionForJudge,
   material: MaterialInspection,
   retryReason?: string,
 ): string {
+  const suppliedMaterial = visibleMaterial(criterion, material);
   return [
     `Criterion ${criterion.id}: ${criterion.description}`,
     VERIFIER_CONTEXT_RULES,
@@ -186,13 +221,16 @@ function requestText(
     VERIFIER_REQUEST_RULES,
     `Criterion-specific rule: ${VERIFIER_CRITERIA_RULES[criterion.id] ?? 'No criterion-specific rule is available.'}`,
     ...(criterion.id === 'A2' ? [VERIFIER_A2_RULES, materialFacts(material)] : []),
+    ...(material.kind === 'golden-dataset' && criterion.id !== 'A2'
+      ? [VERIFIER_GOLDEN_FILTER_RULES]
+      : []),
     `The required ID is ${criterion.id}.`,
     ...(retryReason === undefined ? [] : [
       `${VERIFIER_RETRY_RULES.split('\n')[0]} ${retryReason}`,
       VERIFIER_RETRY_RULES.split('\n')[1] ?? '',
     ]),
     '<material>',
-    material.numbered,
+    suppliedMaterial.numbered,
     '</material>',
   ].join('\n');
 }
@@ -268,7 +306,7 @@ export async function judgeCriterion(
       }
       const selectedEvidence = result.verdict === 'unknown'
         ? ''
-        : evidenceLines(result.evidence, material.lines);
+        : evidenceLines(result.evidence, visibleMaterial(criterion, material).lines);
       if (
         material.kind === 'golden-dataset'
         && criterion.id !== 'A2'
