@@ -1,8 +1,16 @@
+import path from 'node:path';
+import { execFile } from 'node:child_process';
 import { readFile, writeFile } from 'node:fs/promises';
+import { promisify } from 'node:util';
 import { chatCompletionsModel } from '../src/agent/adapters';
 import { addUsage, ZERO_USAGE, priceUsd, type Usage } from '../src/cost';
 import { MODELS } from '../src/models';
-import { assertSafeDiff, judgeCriterion, type CriterionForJudge } from '../src/verify/judge';
+import {
+  assertSafeDiff,
+  judgeCriterion,
+  type CriterionForJudge,
+  type MaterialCompleteness,
+} from '../src/verify/judge';
 import { isBlocked, type VerificationResult } from '../src/verify/schema';
 
 const SPEC_PATH = 'docs/lab2/spec.md';
@@ -27,8 +35,47 @@ export interface VerificationRun {
   readonly model: string;
   readonly criteria: readonly CriterionForJudge[];
   readonly results: readonly VerificationRunResult[];
+  readonly material?: {
+    readonly path: string;
+    readonly completeness?: MaterialCompleteness;
+  };
   readonly blocked?: boolean;
   readonly error?: string;
+}
+
+const execFileAsync = promisify(execFile);
+
+function normalizeMaterial(value: string): string {
+  return value.replaceAll('\r\n', '\n').trimEnd();
+}
+
+export async function jsonlCompleteness(
+  materialPath: string,
+): Promise<MaterialCompleteness | undefined> {
+  if (!materialPath.toLowerCase().endsWith('.jsonl')) {
+    return undefined;
+  }
+  const resolved = path.resolve(materialPath);
+  const relative = path.relative(process.cwd(), resolved);
+  if (relative === '' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
+    return undefined;
+  }
+  const gitPath = relative.split(path.sep).join('/');
+  try {
+    const [candidate, head] = await Promise.all([
+      readFile(resolved, 'utf8'),
+      execFileAsync('git', ['show', `HEAD:${gitPath}`]).then((result) => result.stdout),
+    ]);
+    return {
+      complete: normalizeMaterial(candidate) === normalizeMaterial(head),
+      source: `HEAD:${gitPath}`,
+    };
+  } catch {
+    return {
+      complete: false,
+      source: `HEAD:${gitPath} (unavailable)`,
+    };
+  }
 }
 
 export function readCriteria(spec: string): CriterionForJudge[] {
@@ -80,6 +127,7 @@ export async function runVerification(
     readFile(diffPath, 'utf8'),
   ]);
   assertSafeDiff(diff);
+  const completeness = await jsonlCompleteness(diffPath);
   const criteria = readCriteria(specText);
   const model = chatCompletionsModel({
     url: `${baseUrl.replace(/\/$/, '')}/chat/completions`,
@@ -95,6 +143,7 @@ export async function runVerification(
   for (const criterion of criteria) {
     try {
       const judged = await judgeCriterion(model, criterion, diff, {
+        ...(completeness === undefined ? {} : { completeness }),
         errorLogPath: 'docs/lab2/verify-errors.jsonl',
       });
       totalUsage = addUsage(totalUsage, judged.usage);
@@ -123,6 +172,9 @@ export async function runVerification(
         model: modelId,
         criteria,
         results,
+        ...(completeness === undefined ? {} : {
+          material: { path: diffPath, completeness },
+        }),
         error: result.error ?? 'Verification failed',
       };
       await saveRun(outputPath, failedRun);
@@ -135,6 +187,9 @@ export async function runVerification(
     model: modelId,
     criteria,
     results,
+    ...(completeness === undefined ? {} : {
+      material: { path: diffPath, completeness },
+    }),
     blocked: results.some((result) => result.verdict === 'fail'),
   };
   await saveRun(outputPath, report);

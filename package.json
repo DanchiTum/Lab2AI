@@ -16,7 +16,7 @@
     "test:watch": "vitest",
     "e2e": "playwright test",
     "doctor": "tsx scripts/doctor.ts",
-    "verify": "node --env-file=.env.local --import tsx scripts/verify.ts docs/lab2/verify-input.diff",
+    "verify": "node --env-file=.env.local --import tsx scripts/verify.ts",
     "sync-skills": "tsx scripts/sync-skills.ts",
     "log:import": "tsx scripts/transcript-to-jsonl.ts"
   },
