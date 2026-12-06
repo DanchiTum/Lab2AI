@@ -1,0 +1,38 @@
+{
+  "query": "Який результат отримано під час виправленого офлайн-оцінювання?",
+  "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+  "provider": "openrouter",
+  "answer": "Під час виправленого офлайн-оцінювання отримано **10/10 пройдених тестів** (Result: **10/10 passed**) із повним покриттям доказів (evidence coverage 1.0) для шести фікстур та непідтримуваної конфігурації, правильно оброблено випадки відмови (`invalid_url` → `invalid_url`; `unsafe_address` → `unsafe_url`) та вичерпання бюджету (token_limit), використано 2 вихідні токени, викликів моделі не виконувалося (local model API cost: null) [doc-10#0000][doc-05#0000].",
+  "validateAnswer": {
+    "ok": true,
+    "citations": [
+      "doc-10#0000",
+      "doc-05#0000"
+    ],
+    "sources": [
+      {
+        "id": "doc-10#0000",
+        "docId": "doc-10",
+        "heading": "Evaluation report",
+        "start": 0,
+        "end": 996,
+        "text": "# Evaluation report\n\nThis report records the corrected evaluator in `evals/run.py`. The benchmark\ninputs and expectations remain in `evals/queries.jsonl`. Browser execution is\nnot performed by Flask; any execution metric is reported separately.\n\n## Corrected offline run\n\n- Date: 2026-12-04\n- Source revision: `9677d6a`\n- Working tree: clean in the separate Python 3.11 candidate clone\n- Model/API calls: 0\n- Result: **10/10 passed**\n- Evidence coverage: 1.0 for the six fixture coverage cases and the\n  unsupported configuration case\n- Refusal cases: `invalid_url` -> `invalid_url`;\n  `unsafe_address` -> `unsafe_url`\n- Budget case: actual `src.agent_loop.run_agent_loop` call -> `token_limit`\n- Output tokens: 2 from the bounded budget probe\n- Local model API cost: null for offline; no model was called\n\nThe evaluator now calls the real URL normalization/safety functions and the\nreal bounded agent loop. It does not fabricate refusal or budget results.\nEvidence coverage is intentionally not "
+      },
+      {
+        "id": "doc-05#0000",
+        "docId": "doc-05",
+        "heading": "Results",
+        "start": 0,
+        "end": 1000,
+        "text": "# Results\n\n## Corrected offline benchmark\n\n`python evals/run.py --offline` evaluates the ten unchanged cases in\n`evals/queries.jsonl`. The deterministic baseline now uses the same controlled\nfixture and evidence references for every case. It passed **10/10**:\n\n- checkbox, numeric, select, email, required, and complex-form cases achieved\n  1.0 evidence coverage;\n- unsupported server behavior returned configuration-required output without a\n  submission;\n- invalid and unsafe URLs called the real analyzer safety functions;\n- budget exhaustion called the real bounded agent loop and stopped with\n  `token_limit`.\n\nEvidence coverage measures references in scenario evidence; it is not full\nfunctional correctness or browser execution.\n\n## Live and production measurements\n\nThe final local live run with returned model `qwen3:4b-instruct`, genuine native\ntool calls, and MCP stdio passed 10/10 benchmark cases. Seven model-backed\ncases made seven native tool calls and recorded 98 MCP events. Median "
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 1496,
+    "cachedTokens": 0,
+    "outputTokens": 663
+  },
+  "costUsd": 0,
+  "completedAt": "2026-12-06T13:20:03.653Z"
+}
