@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { Model } from '../src/agent/agent-loop';
 import { ZERO_USAGE } from '../src/cost';
-import { assertSafeDiff, judgeCriterion } from '../src/verify/judge';
+import { assertSafeDiff, inspectMaterial, judgeCriterion } from '../src/verify/judge';
 import {
   isBlocked,
   parseVerificationReport,
@@ -81,6 +81,40 @@ describe('verification schema', () => {
 });
 
 describe('judgeCriterion', () => {
+  it('accepts a valid line reference and rejects invalid ranges', async () => {
+    const response = JSON.stringify({
+      results: [{ id: 'A1', verdict: 'pass', reason: 'Confirmed.', evidence: 'L1-L2' }],
+    });
+    const judged = await judgeCriterion(
+      modelWith(response),
+      criterion,
+      'first line\nsecond line',
+    );
+    expect(judged.evidenceText).toBe('first line\nsecond line');
+    await expect(judgeCriterion(
+      modelWith(JSON.stringify({
+        results: [{ id: 'A1', verdict: 'pass', reason: 'Confirmed.', evidence: 'L0' }],
+      })),
+      criterion,
+      'first line',
+    )).rejects.toThrow('outside numbered material');
+  });
+
+  it('computes JSONL counts and preserves completeness metadata', () => {
+    const inspection = inspectMaterial(
+      '{"tags":["unanswerable"]}\n{"tags":["injection"]}',
+      { complete: false, source: 'abc123:queries.jsonl' },
+    );
+    expect(inspection.isJsonl).toBe(true);
+    expect(inspection.jsonlRecords).toBe(2);
+    expect(inspection.jsonlUnanswerable).toBe(1);
+    expect(inspection.jsonlInjection).toBe(1);
+    expect(inspection.completeness).toEqual({
+      complete: false,
+      source: 'abc123:queries.jsonl',
+    });
+  });
+
   it('uses the requested criterion ID in the JSON example', async () => {
     const messages: string[] = [];
     const model: Model = async (_system, input) => {
@@ -119,7 +153,10 @@ describe('judgeCriterion', () => {
     let responseIndex = 0;
     const model: Model = async (_system, input) => {
       messages.push(input[0]?.role === 'user' ? input[0].text : '');
-      const responses = ['not json', JSON.stringify(valid)];
+      const responses = ['not json', JSON.stringify({
+        ...valid,
+        results: [{ ...valid.results[0], evidence: 'L1' }],
+      })];
       return {
         text: responses[responseIndex++] ?? JSON.stringify(valid),
         calls: [],

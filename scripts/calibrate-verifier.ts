@@ -42,6 +42,24 @@ function sha256(value: string): string {
   return createHash('sha256').update(value, 'utf8').digest('hex');
 }
 
+async function historicalCompleteness(
+  item: CalibrationCase,
+): Promise<{ complete: boolean; source: string } | undefined> {
+  const pathMatch = item.source.match(/((?:docs|corpus)\/[A-Za-z0-9._/-]+\.(?:jsonl|md|ts))/);
+  if (pathMatch === null || !pathMatch[1]?.endsWith('.jsonl')) {
+    return undefined;
+  }
+  const { execFile } = await import('node:child_process');
+  const { promisify } = await import('node:util');
+  const run = promisify(execFile);
+  const historical = await run('git', ['show', `${item.sha}:${pathMatch[1]}`]);
+  const normalize = (value: string): string => value.replaceAll('\r\n', '\n').trimEnd();
+  return {
+    complete: normalize(historical.stdout) === normalize(item.candidate),
+    source: `${item.sha}:${pathMatch[1]}`,
+  };
+}
+
 async function readText(path: string): Promise<string> {
   return readFile(path, 'utf8');
 }
@@ -122,13 +140,18 @@ async function main(): Promise<void> {
       continue;
     }
     const criterion: CriterionForJudge = { id: item.criterion, description: item.description };
-    const judged = await judgeCriterion(model, criterion, item.candidate);
+    const completeness = await historicalCompleteness(item);
+    const judged = await judgeCriterion(model, criterion, item.candidate, {
+      ...(completeness === undefined ? {} : { completeness }),
+      errorLogPath: 'docs/lab2/verify-errors.jsonl',
+    });
     const result = {
       ...item,
       judged: {
         verdict: judged.result.verdict,
         reason: judged.result.reason,
         evidence: judged.result.evidence,
+        evidenceText: judged.evidenceText,
         attempts: judged.attempts,
         latencyMs: judged.latencyMs,
         usage: judged.usage,

@@ -14,6 +14,7 @@ export interface VerificationRunResult {
   readonly verdict?: VerificationResult['verdict'];
   readonly reason?: string;
   readonly evidence?: string;
+  readonly evidenceText?: string;
   readonly attempts?: number;
   readonly latencyMs?: number;
   readonly usage?: Usage;
@@ -93,13 +94,16 @@ export async function runVerification(
   console.log('---|---|---:|---:|---:|---:|---:|---:');
   for (const criterion of criteria) {
     try {
-      const judged = await judgeCriterion(model, criterion, diff);
+      const judged = await judgeCriterion(model, criterion, diff, {
+        errorLogPath: 'docs/lab2/verify-errors.jsonl',
+      });
       totalUsage = addUsage(totalUsage, judged.usage);
       const result: VerificationRunResult = {
         id: judged.result.id,
         verdict: judged.result.verdict,
         reason: judged.result.reason,
         evidence: judged.result.evidence,
+        evidenceText: judged.evidenceText,
         attempts: judged.attempts,
         latencyMs: judged.latencyMs,
         usage: judged.usage,
